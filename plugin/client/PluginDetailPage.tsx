@@ -24,7 +24,6 @@ import type {
 import {
   directoryDetailRpc,
   formatArtifactRevision,
-  getInstallationStateLabel,
   getInstallCommand,
   getReportPluginIssueUrl,
   getSiteUrl,
@@ -35,7 +34,9 @@ import { AspectImage } from "./AspectImage"
 import { getDetailPrimaryAction } from "./detail-action"
 import { ExpandableSection } from "./ExpandableSection"
 import { InlineGallery } from "./InlineGallery"
+import { getInstallationStateLabel } from "./install-state"
 import { firstImageMedia } from "./media"
+import { type CafeTranslate, useCafeTranslation } from "./messages"
 import { PluginIcon } from "./PluginIcon"
 import {
   getAuthorLabel,
@@ -486,18 +487,21 @@ interface TextLinkSpec {
 }
 
 /** The labelled fields of the artifact the registry pins, which is what an install is reviewed against. */
-function getArtifactRows(artifact: Artifact): Array<readonly [string, string]> {
+function getArtifactRows(
+  artifact: Artifact,
+  t: CafeTranslate
+): Array<readonly [string, string]> {
   if (artifact.kind === "npm") {
     return [
-      ["npm package", `${artifact.package}@${artifact.version}`],
-      ["Integrity", artifact.integrity],
+      [t("npmPackage"), `${artifact.package}@${artifact.version}`],
+      [t("integrity"), artifact.integrity],
     ]
   }
   const rows: Array<readonly [string, string]> = [
-    ["Git remote", artifact.remote],
-    ["Commit", artifact.commit],
+    [t("gitRemote"), artifact.remote],
+    [t("commit"), artifact.commit],
   ]
-  if (artifact.pluginPath) rows.push(["Plugin path", artifact.pluginPath])
+  if (artifact.pluginPath) rows.push([t("pluginPath"), artifact.pluginPath])
   return rows
 }
 
@@ -524,6 +528,7 @@ export function PluginDetailPage({
   onOpenGallery,
   onBack,
 }: PluginDetailPageProps) {
+  const { t } = useCafeTranslation()
   const toast = useToast()
   const [confirmingInstall, setConfirmingInstall] = useState(false)
   const [confirmingUpdate, setConfirmingUpdate] =
@@ -546,7 +551,7 @@ export function PluginDetailPage({
       await copyText(text)
       toast.show(message)
     } catch {
-      toast.error("Could not copy to the clipboard")
+      toast.error(t("couldNotCopyToTheClipboard"))
     }
   }
 
@@ -605,12 +610,12 @@ export function PluginDetailPage({
   const author = getAuthorLabel(entry.author)
   const description = entry.description.trim()
   const categories = getCategoryNames(entry, categoryLabels)
-  const installs = getPluginRowInstalls(entry)
+  const installs = getPluginRowInstalls(entry, t)
   const revision = formatArtifactRevision(entry.artifact)
   const revisionLabel =
     entry.artifact.kind === "npm" ? `v${revision}` : revision
-  const addedDate = formatCatalogDateForReader(entry.publishedAt)
-  const updatedDate = formatCatalogDateForReader(entry.updatedAt)
+  const addedDate = formatCatalogDateForReader(entry.publishedAt, locale)
+  const updatedDate = formatCatalogDateForReader(entry.updatedAt, locale)
   // The hero is the first image; the inline gallery pages through the rest so no image shows twice.
   const heroUrl = firstImageMedia(entry.media)
   const galleryUrls = entry.media.filter((url) => url !== heroUrl)
@@ -625,31 +630,31 @@ export function PluginDetailPage({
     (actionError.length > 240 || actionError.split("\n").length > 6)
   const readmeText = readme.data?.readme.trim() ?? ""
   const readmeSubtitle = readme.isPending
-    ? "Loading…"
+    ? t("loadingInProgress")
     : readme.isError
-      ? "Unavailable"
+      ? t("unavailable")
       : readmeText === ""
-        ? "None"
-        : "Plain text"
+        ? t("none")
+        : t("plainText")
 
   const repositoryLink: TextLinkSpec = {
-    label: "View repository",
-    accessibilityLabel: `Open ${entry.name} repository`,
+    label: t("viewRepository"),
+    accessibilityLabel: t("openNameRepository", { name: entry.name }),
     url: entry.repository.url,
   }
   const reportLink: TextLinkSpec = {
-    label: "Report plugin",
-    accessibilityLabel: `Report ${entry.name} on GitHub`,
+    label: t("reportPlugin"),
+    accessibilityLabel: t("reportNameOnGithub", { name: entry.name }),
     url: getReportPluginIssueUrl(entry.id),
   }
   const siteLink: TextLinkSpec = {
-    label: "View on paseo.sh",
-    accessibilityLabel: `Open ${entry.name} on paseo.sh`,
+    label: t("viewOnPaseoSh"),
+    accessibilityLabel: t("openNameOnPaseoSh", { name: entry.name }),
     url: getSiteUrl(entry.id),
   }
   const submitLink: TextLinkSpec = {
-    label: "Submit a plugin",
-    accessibilityLabel: "Submit a plugin to the directory",
+    label: t("submitAPlugin"),
+    accessibilityLabel: t("submitAPluginToTheDirectory"),
     url: SUBMIT_URL,
   }
   // The action bar has room for the secondary links beside its button on a wide layout only.
@@ -668,10 +673,10 @@ export function PluginDetailPage({
 
   const reviewFields: Array<readonly [string, string]> = [
     [
-      "Source repository",
+      t("sourceRepository"),
       `${entry.repository.url}${entry.repository.commit ? ` @ ${entry.repository.commit}` : ""}`,
     ],
-    ...getArtifactRows(entry.artifact),
+    ...getArtifactRows(entry.artifact, t),
   ]
 
   useEffect(() => {
@@ -697,14 +702,18 @@ export function PluginDetailPage({
         fill: compact,
         label:
           updatingId !== null
-            ? "Updating…"
+            ? t("updatingInProgress")
             : primaryAction.count > 1
-              ? `Update (${primaryAction.count})`
-              : "Update",
+              ? t("updateCount", { count: primaryAction.count })
+              : t("update"),
         accessibilityLabel:
           primaryAction.count > 1
-            ? `Review the update of ${entry.name} installation ${primaryAction.target.id}, ${primaryAction.count} installations have updates`
-            : `Review the update of ${entry.name}`,
+            ? t("reviewInstallationUpdateWithCount", {
+                name: entry.name,
+                installation: primaryAction.target.id,
+                count: primaryAction.count,
+              })
+            : t("reviewPluginUpdate", { name: entry.name }),
         disabled: actionPending,
         onPress: () => setConfirmingUpdate(primaryAction.target),
       })
@@ -714,7 +723,7 @@ export function PluginDetailPage({
         <Pressable
           disabled
           accessibilityRole="button"
-          accessibilityLabel={`${entry.name} is installed`}
+          accessibilityLabel={t("pluginIsInstalled", { name: entry.name })}
           accessibilityState={{ disabled: true }}
           style={[
             styles.secondaryButton,
@@ -723,7 +732,7 @@ export function PluginDetailPage({
           ]}
         >
           <Icon name="Check" size={16} color={theme.colors.statusSuccess} />
-          <Text style={styles.secondaryButtonText}>Installed</Text>
+          <Text style={styles.secondaryButtonText}>{t("installed")}</Text>
         </Pressable>
       )
     }
@@ -731,8 +740,8 @@ export function PluginDetailPage({
       return renderButton({
         primary: true,
         fill: compact,
-        label: installing ? "Installing…" : "Review & install",
-        accessibilityLabel: `Review ${entry.name} before installing`,
+        label: installing ? t("installingInProgress") : t("reviewInstall"),
+        accessibilityLabel: t("reviewBeforeInstalling", { name: entry.name }),
         disabled: actionPending || !installSupported,
         onPress: () => setConfirmingInstall(true),
       })
@@ -749,18 +758,18 @@ export function PluginDetailPage({
       >
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Back to Paseo Cafe"
+          accessibilityLabel={t("backToPaseoCafe")}
           style={styles.backRow}
           onPress={onBack}
         >
           <Icon name="ArrowLeft" size={16} color={theme.colors.foreground} />
-          <Text style={styles.backText}>Paseo Cafe</Text>
+          <Text style={styles.backText}>{t("title")}</Text>
         </Pressable>
 
         {heroUrl ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`Open gallery for ${entry.name}`}
+            accessibilityLabel={t("openPluginGallery", { name: entry.name })}
             style={styles.hero}
             onPress={onOpenGallery}
           >
@@ -794,7 +803,7 @@ export function PluginDetailPage({
                   color={theme.colors.foregroundMuted}
                 />
                 <Text style={styles.ownerText}>
-                  by {author}
+                  {t("byAuthor", { author })}
                   {entry.author.name && entry.author.name !== author
                     ? ` (${entry.author.name})`
                     : ""}
@@ -837,19 +846,25 @@ export function PluginDetailPage({
         <Text
           style={description ? styles.description : styles.descriptionEmpty}
         >
-          {description || "No description provided."}
+          {description || t("noDescriptionProvided")}
         </Text>
 
         {updatedDate || addedDate || entry.license ? (
           <View style={styles.metaRow}>
             {updatedDate ? (
-              <Text style={styles.metaText}>Updated {updatedDate}</Text>
+              <Text style={styles.metaText}>
+                {t("dateLabel", { label: t("updated"), date: updatedDate })}
+              </Text>
             ) : null}
             {addedDate ? (
-              <Text style={styles.metaText}>Added {addedDate}</Text>
+              <Text style={styles.metaText}>
+                {t("dateLabel", { label: t("added"), date: addedDate })}
+              </Text>
             ) : null}
             {entry.license ? (
-              <Text style={styles.metaText}>License: {entry.license}</Text>
+              <Text style={styles.metaText}>
+                {t("licenseLabel", { license: entry.license })}
+              </Text>
             ) : null}
           </View>
         ) : null}
@@ -871,10 +886,12 @@ export function PluginDetailPage({
           theme={theme}
         >
           {readme.isPending ? (
-            <Text style={styles.alertBodyOnCard}>Loading README…</Text>
+            <Text style={styles.alertBodyOnCard}>
+              {t("loadingReadmeInProgress")}
+            </Text>
           ) : readme.isError ? (
             <View style={styles.section}>
-              <Text style={styles.errorText}>Could not load the README.</Text>
+              <Text style={styles.errorText}>{t("couldNotLoadTheReadme")}</Text>
               <Text selectable style={styles.errorDetails}>
                 {readme.error instanceof Error
                   ? readme.error.message
@@ -882,7 +899,9 @@ export function PluginDetailPage({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Retry loading the README for ${entry.name}`}
+                accessibilityLabel={t("retryLoadingTheReadmeForName", {
+                  name: entry.name,
+                })}
                 onPress={() => void readme.refetch()}
                 style={styles.errorAction}
               >
@@ -891,23 +910,25 @@ export function PluginDetailPage({
                   size={14}
                   color={theme.colors.foreground}
                 />
-                <Text style={styles.errorActionText}>Retry</Text>
+                <Text style={styles.errorActionText}>{t("retry")}</Text>
               </Pressable>
             </View>
           ) : readmeText === "" ? (
             <Text style={styles.alertBodyOnCard}>
-              This plugin has no README.
+              {t("thisPluginHasNoReadme")}
             </Text>
           ) : (
             <View style={styles.section}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={`Copy README text for ${entry.name}`}
-                onPress={() => copy(readmeText, "Copied README text")}
+                accessibilityLabel={t("copyReadmeTextForName", {
+                  name: entry.name,
+                })}
+                onPress={() => copy(readmeText, t("copiedReadmeText"))}
                 style={styles.errorAction}
               >
                 <Icon name="Copy" size={14} color={theme.colors.foreground} />
-                <Text style={styles.errorActionText}>Copy text</Text>
+                <Text style={styles.errorActionText}>{t("copyText")}</Text>
               </Pressable>
               <View style={styles.readmeViewer}>
                 <Text selectable style={styles.readmeText}>
@@ -921,11 +942,10 @@ export function PluginDetailPage({
         {!inventoryAvailable ? (
           <View accessibilityRole="alert" style={styles.errorBox}>
             <Text style={styles.errorText}>
-              Installed plugin status unavailable
+              {t("installedPluginStatusUnavailable")}
             </Text>
             <Text style={styles.alertBodyOnCard}>
-              Install and update actions are disabled until Paseo can read this
-              host's plugin inventory.
+              {t("inventoryUnavailableHelp")}
             </Text>
           </View>
         ) : null}
@@ -933,7 +953,7 @@ export function PluginDetailPage({
         {installations.length > 0 ? (
           <View style={styles.installationList}>
             <Text role="heading" aria-level={2} style={styles.label}>
-              Installations
+              {t("installations")}
             </Text>
             {installations.map((installation) => {
               const update = updates.get(installation.id)
@@ -943,7 +963,7 @@ export function PluginDetailPage({
                   ? installation.packageName
                   : installation.kind === "git"
                     ? installation.remote
-                    : "Local directory"
+                    : t("localDirectory")
               const details = [
                 source && installation.pluginPath
                   ? `${source} / ${installation.pluginPath}`
@@ -954,7 +974,7 @@ export function PluginDetailPage({
               return (
                 <View key={installation.id} style={styles.installationCard}>
                   <Text style={styles.installationTitle}>
-                    {getInstallationStateLabel(installation, update)} ·{" "}
+                    {getInstallationStateLabel(installation, update, t)} ·{" "}
                     <Text style={styles.installationId}>{installation.id}</Text>
                   </Text>
                   {details.length > 0 ? (
@@ -972,7 +992,9 @@ export function PluginDetailPage({
                         : styles.metaTextOnCard
                     }
                   >
-                    Status: {installation.status}
+                    {t("installationStatus", {
+                      status: t(installation.status),
+                    })}
                   </Text>
                   {update?.outcome === "error" && update.error ? (
                     <Text selectable style={styles.errorText}>
@@ -982,7 +1004,9 @@ export function PluginDetailPage({
                   {installation.kind !== "directory" ? (
                     <Pressable
                       accessibilityRole="switch"
-                      accessibilityLabel={`Automatic updates for ${installation.id}`}
+                      accessibilityLabel={t("automaticUpdatesForInstallation", {
+                        installation: installation.id,
+                      })}
                       accessibilityState={{
                         checked: !optedOut,
                         disabled: switchDisabled,
@@ -997,10 +1021,12 @@ export function PluginDetailPage({
                         onAutoUpdateChange(installation.id, optedOut)
                       }
                     >
-                      <Text style={styles.switchLabel}>Automatic updates</Text>
+                      <Text style={styles.switchLabel}>
+                        {t("automaticUpdates")}
+                      </Text>
                       <View style={styles.switchControl}>
                         <Text style={styles.switchState}>
-                          {optedOut ? "Off" : "On"}
+                          {optedOut ? t("off") : t("on")}
                         </Text>
                         <View
                           style={[
@@ -1024,11 +1050,16 @@ export function PluginDetailPage({
                         primary: true,
                         label:
                           updatingId === installation.id
-                            ? "Updating…"
+                            ? t("updatingInProgress")
                             : update.target
-                              ? `Update to ${shortenRevision(update.target)}`
-                              : "Update",
-                        accessibilityLabel: `Review the update of ${entry.name} installation ${installation.id}`,
+                              ? t("updateToVersion", {
+                                  version: shortenRevision(update.target),
+                                })
+                              : t("update"),
+                        accessibilityLabel: t("reviewInstallationUpdate", {
+                          name: entry.name,
+                          installation: installation.id,
+                        }),
                         disabled: actionPending,
                         onPress: () => setConfirmingUpdate(installation),
                       })}
@@ -1048,8 +1079,8 @@ export function PluginDetailPage({
           >
             <Text style={styles.errorText}>
               {installations.length > 0
-                ? "Update failed"
-                : "Installation failed"}
+                ? t("updateFailed")
+                : t("installationFailed")}
             </Text>
             <Text
               numberOfLines={
@@ -1066,8 +1097,8 @@ export function PluginDetailPage({
                   accessibilityRole="button"
                   accessibilityLabel={
                     showFullActionError
-                      ? "Show less action error output"
-                      : "View full action error output"
+                      ? t("showLessActionErrorOutput")
+                      : t("viewFullActionErrorOutput")
                   }
                   onPress={() => setShowFullActionError((current) => !current)}
                   style={styles.errorAction}
@@ -1078,18 +1109,20 @@ export function PluginDetailPage({
                     color={theme.colors.foreground}
                   />
                   <Text style={styles.errorActionText}>
-                    {showFullActionError ? "Show less" : "View more…"}
+                    {showFullActionError
+                      ? t("showLess")
+                      : t("viewMoreInProgress")}
                   </Text>
                 </Pressable>
               ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Copy action error output"
-                onPress={() => copy(actionError, "Copied action error output")}
+                accessibilityLabel={t("copyActionErrorOutput")}
+                onPress={() => copy(actionError, t("copiedActionErrorOutput"))}
                 style={styles.errorAction}
               >
                 <Icon name="Copy" size={14} color={theme.colors.foreground} />
-                <Text style={styles.errorActionText}>Copy error</Text>
+                <Text style={styles.errorActionText}>{t("copyError")}</Text>
               </Pressable>
             </View>
           </View>
@@ -1097,7 +1130,7 @@ export function PluginDetailPage({
 
         <View style={styles.section}>
           <Text role="heading" aria-level={2} style={styles.label}>
-            Install
+            {t("install")}
           </Text>
           {installCommand ? (
             <View style={styles.commandRow}>
@@ -1106,30 +1139,28 @@ export function PluginDetailPage({
               </Text>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Copy install command"
+                accessibilityLabel={t("copyInstallCommand")}
                 style={styles.copyButton}
-                onPress={() => copy(installCommand, "Copied install command")}
+                onPress={() => copy(installCommand, t("copiedInstallCommand"))}
               >
                 <Icon name="Copy" size={16} color={theme.colors.foreground} />
               </Pressable>
             </View>
           ) : (
             <Text style={styles.alertBody}>
-              Plugins cannot be installed from this registry URL. Installing
-              works with the default registry or an HTTPS registry served from
-              the root of its host.
+              {t("registryInstallUnavailable")}
             </Text>
           )}
           {installCommand && !installSupported ? (
             <Text style={styles.alertBody}>
-              Installing needs Paseo 0.11.0-beta.4 or later on this host.
+              {t("installVersionRequirement")}
             </Text>
           ) : null}
         </View>
 
         <View style={styles.section}>
           <Text role="heading" aria-level={2} style={styles.label}>
-            Pinned artifact
+            {t("pinnedArtifact")}
           </Text>
           <View style={styles.reviewCard}>
             {reviewFields.map(([label, value]) => renderField(label, value))}
@@ -1138,7 +1169,7 @@ export function PluginDetailPage({
 
         <View style={styles.section}>
           <Text role="heading" aria-level={2} style={styles.label}>
-            Links
+            {t("links")}
           </Text>
           <View style={styles.linkList}>{bodyLinks.map(renderTextLink)}</View>
         </View>
@@ -1165,7 +1196,7 @@ export function PluginDetailPage({
       ) : null}
 
       <Modal
-        title={`Review ${entry.name} installation`}
+        title={t("reviewPluginInstallation", { name: entry.name })}
         icon={
           <Icon name="Download" size={18} color={theme.colors.foreground} />
         }
@@ -1176,7 +1207,7 @@ export function PluginDetailPage({
           {reviewFields.map(([label, value]) => renderField(label, value))}
           {installCommand ? (
             <View style={styles.section}>
-              <Text style={styles.fieldLabel}>Install command</Text>
+              <Text style={styles.fieldLabel}>{t("installCommand")}</Text>
               <View style={styles.commandRow}>
                 <Text selectable style={styles.command}>
                   {installCommand}
@@ -1184,10 +1215,7 @@ export function PluginDetailPage({
               </View>
             </View>
           ) : null}
-          <Text style={styles.modalText}>
-            Paseo installs exactly this artifact. If the registry pin changes
-            before you confirm, the install is refused.
-          </Text>
+          <Text style={styles.modalText}>{t("installPinnedArtifactHelp")}</Text>
           <View style={styles.alert}>
             <View style={styles.alertTitleRow}>
               <Icon
@@ -1195,12 +1223,12 @@ export function PluginDetailPage({
                 size={14}
                 color={theme.colors.statusWarning}
               />
-              <Text style={styles.alertTitle}>Trusted, unsandboxed code</Text>
+              <Text style={styles.alertTitle}>
+                {t("trustedUnsandboxedCode")}
+              </Text>
             </View>
             <Text style={styles.alertBodyOnCard}>
-              Plugin server code, build commands, dependencies, and future
-              updates run as trusted code on the Paseo host. Review the source
-              before installing.
+              {t("installTrustWarning")}
             </Text>
           </View>
           <View style={styles.actionsRow}>
@@ -1211,14 +1239,16 @@ export function PluginDetailPage({
               onPress: () => openExternal(repositoryLink.url),
             })}
             {renderButton({
-              label: "Cancel",
-              accessibilityLabel: "Cancel installation",
+              label: t("cancel"),
+              accessibilityLabel: t("cancelInstallation"),
               onPress: () => setConfirmingInstall(false),
             })}
             {renderButton({
               primary: true,
-              label: installing ? "Installing…" : "Install",
-              accessibilityLabel: `Confirm installation of ${entry.name}`,
+              label: installing ? t("installingInProgress") : t("install"),
+              accessibilityLabel: t("confirmInstallationOfName", {
+                name: entry.name,
+              }),
               disabled: actionPending || !installSupported,
               onPress: () => {
                 setConfirmingInstall(false)
@@ -1230,7 +1260,7 @@ export function PluginDetailPage({
       </Modal>
 
       <Modal
-        title={`Update ${entry.name}?`}
+        title={t("updateName", { name: entry.name })}
         icon={
           <Icon name="RefreshCw" size={18} color={theme.colors.foreground} />
         }
@@ -1242,18 +1272,18 @@ export function PluginDetailPage({
         <Modal.Content contentContainerStyle={styles.modalBody}>
           <Text style={styles.modalTitle}>{confirmingUpdate?.id}</Text>
           {renderField(
-            "Installed",
-            confirmingUpdate?.revision ?? "unknown revision",
+            t("installed"),
+            confirmingUpdate?.revision ?? t("unknownRevision"),
             Boolean(confirmingUpdate?.revision)
           )}
           {renderField(
-            "Update to",
-            confirmingUpdateTarget ?? "the latest pinned release",
+            t("updateTo"),
+            confirmingUpdateTarget ?? t("theLatestPinnedRelease"),
             Boolean(confirmingUpdateTarget)
           )}
           {confirmingUpdate ? (
             <View style={styles.section}>
-              <Text style={styles.fieldLabel}>Update command</Text>
+              <Text style={styles.fieldLabel}>{t("updateCommand")}</Text>
               <View style={styles.commandRow}>
                 <Text selectable style={styles.command}>
                   {getUpdateCommand(confirmingUpdate.id)}
@@ -1262,15 +1292,9 @@ export function PluginDetailPage({
             </View>
           ) : null}
           {confirmingUpdate?.id === SELF_INSTALLATION_ID ? (
-            <Text style={styles.modalText}>
-              Paseo Cafe restarts when this update finishes, so the result
-              appears once it reloads.
-            </Text>
+            <Text style={styles.modalText}>{t("cafeUpdateRestart")}</Text>
           ) : null}
-          <Text style={styles.modalText}>
-            Updating replaces trusted, unsandboxed plugin code on this Paseo
-            host. Review the source before continuing.
-          </Text>
+          <Text style={styles.modalText}>{t("updateTrustWarning")}</Text>
           <View style={styles.actionsRow}>
             {renderButton({
               role: "link",
@@ -1279,14 +1303,16 @@ export function PluginDetailPage({
               onPress: () => openExternal(repositoryLink.url),
             })}
             {renderButton({
-              label: "Cancel",
-              accessibilityLabel: "Cancel update",
+              label: t("cancel"),
+              accessibilityLabel: t("cancelUpdate"),
               onPress: () => setConfirmingUpdate(null),
             })}
             {renderButton({
               primary: true,
-              label: updatingId ? "Updating…" : "Update",
-              accessibilityLabel: `Confirm update of ${entry.name}`,
+              label: updatingId ? t("updatingInProgress") : t("update"),
+              accessibilityLabel: t("confirmUpdateOfName", {
+                name: entry.name,
+              }),
               disabled: actionPending,
               onPress: () => {
                 if (confirmingUpdate) onUpdate(confirmingUpdate)

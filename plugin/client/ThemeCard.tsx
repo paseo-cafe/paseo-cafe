@@ -8,6 +8,7 @@ import type {
 } from "../shared/directory"
 import { InstallCount } from "./InstallCount"
 import { firstImageMedia } from "./media"
+import { useCafeTranslation } from "./messages"
 import { PluginIcon } from "./PluginIcon"
 import {
   getAuthorLabel,
@@ -45,6 +46,7 @@ export function ThemeCard({
   updates,
   onPress,
 }: ThemeCardProps) {
+  const { t } = useCafeTranslation()
   const [failedCover, setFailedCover] = useState<string | undefined>()
   const styles = useMemo(
     () => ({
@@ -88,14 +90,18 @@ export function ThemeCard({
 
   const cover = firstImageMedia(entry.media)
   const showCover = cover !== undefined && cover !== failedCover
-  const status = getPluginRowStatus(installations, updates)
+  const status = getPluginRowStatus(installations, updates, t)
   const author = getAuthorLabel(entry.author)
-  const installs = getPluginRowInstalls(entry)
+  const installs = getPluginRowInstalls(entry, t)
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`View details for ${entry.name}${status ? `, ${status.text}` : ""}${installs ? `, ${installs.accessibilityLabel}` : ""}`}
+      accessibilityLabel={t("viewPluginDetails", {
+        name: entry.name,
+        status: status ? `, ${status.text}` : "",
+        installs: installs ? `, ${installs.accessibilityLabel}` : "",
+      })}
       style={({ pressed }) => styles.card(pressed)}
       onPress={onPress}
     >

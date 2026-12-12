@@ -7,6 +7,7 @@ import {
   countAvailableUpdates,
   directoryUpdateStatusRpc,
 } from "../shared/directory"
+import { useCafeTranslation } from "./messages"
 import { UPDATE_STATUS_QUERY_KEY } from "./update-status"
 import { radius } from "./visual"
 
@@ -26,6 +27,7 @@ function UpdateBadge({
   failed?: boolean
   theme: PluginSidebarItemProps["theme"]
 }) {
+  const { t } = useCafeTranslation()
   return (
     <View
       style={{
@@ -42,8 +44,8 @@ function UpdateBadge({
       <Text
         accessibilityLabel={
           failed
-            ? "Plugin update check failed"
-            : `${count} plugin ${count === 1 ? "update" : "updates"} available`
+            ? t("pluginUpdateCheckFailed")
+            : t("updatesAvailable", { count })
         }
         style={{
           color: failed ? theme.colors.surface0 : theme.colors.accentForeground,

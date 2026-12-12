@@ -1,18 +1,23 @@
+import { type CafeTranslate, englishText } from "./messages"
+
 export function filterAccessibilityLabel(
   action: "filter" | "clear",
   label: string,
-  count?: number
+  count?: number,
+  t: CafeTranslate = englishText
 ): string {
-  const prefix =
-    action === "clear" ? `Clear ${label} filter` : `Filter by ${label}`
-  return count === undefined ? prefix : `${prefix}, ${count} plugins`
+  const prefix = t(action === "clear" ? "clearFilter" : "filterBy", { label })
+  return count === undefined
+    ? prefix
+    : t("announcement", { label: prefix, detail: t("pluginCount", { count }) })
 }
 
 export function expandableAccessibilityLabel(
   expanded: boolean,
   title: string,
-  subtitle?: string
+  subtitle?: string,
+  t: CafeTranslate = englishText
 ): string {
-  const label = `${expanded ? "Collapse" : "Expand"} ${title}`
-  return subtitle ? `${label}, ${subtitle}` : label
+  const label = t(expanded ? "collapseSection" : "expandSection", { title })
+  return subtitle ? t("announcement", { label, detail: subtitle }) : label
 }

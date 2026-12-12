@@ -19,6 +19,11 @@ import {
 } from "./PluginRow"
 import { StatusPill } from "./StatusPill"
 
+vi.mock("./messages", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./messages")>()
+  return { ...actual, useCafeTranslation: () => ({ t: actual.englishText }) }
+})
+
 vi.mock("react", async (importOriginal) => {
   const actual = await importOriginal<typeof React>()
   return { ...actual, useMemo: (factory: () => unknown) => factory() }

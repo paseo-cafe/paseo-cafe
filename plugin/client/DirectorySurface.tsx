@@ -46,6 +46,11 @@ import {
   selectFeatured,
   splitThemes,
 } from "./browse"
+import {
+  type CafeMessageKey,
+  type CafeTranslate,
+  useCafeTranslation,
+} from "./messages"
 import { PluginDetailPage } from "./PluginDetailPage"
 import { PluginGalleryPage } from "./PluginGalleryPage"
 import { PluginRow, type PluginRowDateBadge } from "./PluginRow"
@@ -71,15 +76,10 @@ const NO_INSTALLATIONS: readonly InstalledPlugin[] = []
 
 type Segment = "plugins" | "themes"
 
-const SEGMENT_INFO: Record<Segment, { label: string; noun: string }> = {
-  plugins: { label: "Plugins", noun: "plugin" },
-  themes: { label: "Themes", noun: "theme" },
-}
 const SEGMENT_ORDER: readonly Segment[] = ["plugins", "themes"]
 
-function countNoun(count: number, segment: Segment): string {
-  const { noun } = SEGMENT_INFO[segment]
-  return `${count} ${noun}${count === 1 ? "" : "s"}`
+function countNoun(count: number, segment: Segment, t: CafeTranslate): string {
+  return t(segment === "themes" ? "themeCount" : "pluginCount", { count })
 }
 
 export function canQueueAutomaticUpdatePreference(status: string): boolean {
@@ -234,12 +234,12 @@ function OptionGroup<T extends string>({
 
 const STATUS_OPTIONS: readonly {
   value: InstallationStatusFilter
-  label: string
+  label: CafeMessageKey
 }[] = [
-  { value: "all", label: "All" },
-  { value: "installed", label: "Installed" },
-  { value: "updates", label: "Updates" },
-  { value: "not-installed", label: "Not installed" },
+  { value: "all", label: "all" },
+  { value: "installed", label: "installed" },
+  { value: "updates", label: "updates" },
+  { value: "not-installed", label: "notInstalled" },
 ]
 
 interface UpdateVariables {
@@ -247,19 +247,20 @@ interface UpdateVariables {
   installation: InstalledPlugin
 }
 
-const SORT_OPTIONS: readonly { value: SortMode; label: string }[] = [
-  { value: "updates-first", label: "Updates first" },
-  { value: "popular", label: "Popular" },
-  { value: "recent", label: "Recently updated" },
-  { value: "recently-added", label: "Recently added" },
-  { value: "a-z", label: "A to Z" },
+const SORT_OPTIONS: readonly { value: SortMode; label: CafeMessageKey }[] = [
+  { value: "updates-first", label: "updatesFirst" },
+  { value: "popular", label: "popular" },
+  { value: "recent", label: "recentlyUpdated" },
+  { value: "recently-added", label: "recentlyAdded" },
+  { value: "a-z", label: "alphabetical" },
 ]
 
 export function DirectorySurface({
   theme,
   layout,
-  locale = DEFAULT_LOCALE,
+  locale: initialLocale = DEFAULT_LOCALE,
 }: PluginSurfaceProps & { locale?: string }) {
+  const { t, locale = initialLocale } = useCafeTranslation()
   const listDirectory = useRpc(directoryListRpc)
   const installPlugin = useRpc(directoryInstallRpc)
   const updatePlugin = useRpc(directoryUpdateRpc)
@@ -402,7 +403,7 @@ export function DirectorySurface({
         })
       } else {
         setPendingAutomaticPreference(null)
-        toast.error("Failed to save automatic update preference.")
+        toast.error(t("failedToSaveAutomaticUpdatePreference"))
       }
     })
   }, [
@@ -412,6 +413,7 @@ export function DirectorySurface({
     settingsRevision,
     settingsSaving,
     settingsValues,
+    t,
     toast,
   ])
 
@@ -420,7 +422,7 @@ export function DirectorySurface({
     enabled: boolean
   ) => {
     if (!canQueueAutomaticUpdatePreference(settings.status)) {
-      toast.error("Failed to save automatic update preference.")
+      toast.error(t("failedToSaveAutomaticUpdatePreference"))
       return
     }
     setPendingAutomaticPreference({ installationId, enabled, attempts: 0 })
@@ -477,18 +479,20 @@ export function DirectorySurface({
     onSuccess: async (result, entry) => {
       if (!result.ok) {
         setInstallFailure({ entryId: entry.id, message: result.message })
-        toast.error(`Couldn't install ${entry.name}. See details below.`)
+        toast.error(t("pluginInstallFailedNotice", { name: entry.name }))
         return
       }
-      toast.show(`Installed ${entry.name}`, { variant: "success" })
+      toast.show(t("installedName", { name: entry.name }), {
+        variant: "success",
+      })
       await refreshInventory()
     },
     onError: (error, entry) => {
       setInstallFailure({
         entryId: entry.id,
-        message: errorMessage(error, "Install failed"),
+        message: errorMessage(error, t("installFailed")),
       })
-      toast.error(`Couldn't install ${entry.name}. See details below.`)
+      toast.error(t("pluginInstallFailedNotice", { name: entry.name }))
     },
     onSettled: () => setInstallingId(null),
   })
@@ -503,7 +507,7 @@ export function DirectorySurface({
     onSuccess: async (result, { entry }) => {
       if (!result.ok) {
         setUpdateFailure({ entryId: entry.id, message: result.message })
-        toast.error(`Couldn't update ${entry.name}. See details below.`)
+        toast.error(t("pluginUpdateFailedNotice", { name: entry.name }))
         return
       }
       if (result.restarting) {
@@ -522,18 +526,17 @@ export function DirectorySurface({
       if (installation.id === SELF_INSTALLATION_ID) {
         // The restart can drop the connection before the result arrives, so
         // the failure is unconfirmed rather than known.
-        toast.show(
-          `${entry.name} may be restarting. Reopen it in a moment to check the update.`,
-          { variant: "info" }
-        )
+        toast.show(t("pluginRestartingNotice", { name: entry.name }), {
+          variant: "info",
+        })
         void refreshInventory()
         return
       }
       setUpdateFailure({
         entryId: entry.id,
-        message: errorMessage(error, "Update failed"),
+        message: errorMessage(error, t("updateFailed")),
       })
-      toast.error(`Couldn't update ${entry.name}. See details below.`)
+      toast.error(t("pluginUpdateFailedNotice", { name: entry.name }))
     },
     onSettled: () => setUpdatingId(null),
   })
@@ -549,10 +552,10 @@ export function DirectorySurface({
         queryKey: UPDATE_STATUS_QUERY_KEY,
         exact: true,
       })
-      toast.show("Plugin directory refreshed.", { variant: "success" })
+      toast.show(t("pluginDirectoryRefreshed"), { variant: "success" })
     },
     onError: (error: unknown) => {
-      toast.error(errorMessage(error, "Refresh failed"))
+      toast.error(errorMessage(error, t("refreshFailed")))
     },
   })
 
@@ -761,10 +764,10 @@ export function DirectorySurface({
     96,
     Math.floor((contentWidth - THEME_GRID_GAP * (columns - 1)) / columns)
   )
-  const invalidNotice = invalidListingsNotice(directory?.invalidCount ?? 0)
+  const invalidNotice = invalidListingsNotice(directory?.invalidCount ?? 0, t)
 
   const openLink = (url: string) => {
-    openExternal(url).catch(() => toast.error("Couldn't open the link."))
+    openExternal(url).catch(() => toast.error(t("linkOpenFailed")))
   }
 
   const statusOptions = STATUS_OPTIONS.map(
@@ -772,11 +775,14 @@ export function DirectorySurface({
       const available = statusAvailable[value]
       return {
         value,
-        label,
+        label: t(label),
         detail: available ? String(statusCounts[value]) : undefined,
-        accessibilityLabel: `${label}, ${
-          available ? countNoun(statusCounts[value], segment) : "unavailable"
-        }`,
+        accessibilityLabel: t("announcement", {
+          label: t(label),
+          detail: available
+            ? countNoun(statusCounts[value], segment, t)
+            : t("statusUnavailable"),
+        }),
         disabled: !available,
       }
     }
@@ -784,8 +790,8 @@ export function DirectorySurface({
   const sortOptions = SORT_OPTIONS.map(
     ({ value, label }): ChoiceOption<SortMode> => ({
       value,
-      label,
-      accessibilityLabel: `Sort by ${label}`,
+      label: t(label),
+      accessibilityLabel: t("sortByLabel", { label: t(label) }),
     })
   )
 
@@ -1012,11 +1018,12 @@ export function DirectorySurface({
       <>
         <Chip
           role="button"
-          label={`All ${categoryFacetEntries.length}`}
+          label={t("allCount", { count: categoryFacetEntries.length })}
           accessibilityLabel={filterAccessibilityLabel(
             "clear",
-            "category",
-            categoryFacetEntries.length
+            t("category"),
+            categoryFacetEntries.length,
+            t
           )}
           selected={categoryFilter.size === 0}
           theme={theme}
@@ -1031,7 +1038,8 @@ export function DirectorySurface({
             accessibilityLabel={filterAccessibilityLabel(
               "filter",
               option.label,
-              option.count
+              option.count,
+              t
             )}
             selected={categoryFilter.has(option.slug)}
             theme={theme}
@@ -1048,20 +1056,20 @@ export function DirectorySurface({
     <View style={styles.listHeader}>
       <View style={styles.titleRow}>
         <Text role="heading" aria-level={1} style={styles.title}>
-          Plugin directory
+          {t("pluginDirectory")}
         </Text>
         <View style={styles.headerActions}>
           <Pressable
             accessibilityRole="link"
-            accessibilityLabel="Submit a plugin"
+            accessibilityLabel={t("submitAPlugin")}
             style={styles.textAction}
             onPress={() => openLink(SUBMIT_URL)}
           >
-            <Text style={styles.textActionText}>Submit a plugin</Text>
+            <Text style={styles.textActionText}>{t("submitAPlugin")}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Refresh plugin directory"
+            accessibilityLabel={t("refreshPluginDirectory")}
             disabled={settingsPending || refreshing}
             style={[
               styles.button,
@@ -1070,7 +1078,7 @@ export function DirectorySurface({
             onPress={() => refreshMutation.mutate()}
           >
             <Text style={styles.buttonText}>
-              {refreshing ? "Refreshing…" : "Refresh"}
+              {refreshing ? t("refreshingInProgress") : t("refresh")}
             </Text>
           </Pressable>
         </View>
@@ -1078,7 +1086,7 @@ export function DirectorySurface({
 
       <View
         accessibilityRole="tablist"
-        accessibilityLabel="Browse plugins or themes"
+        accessibilityLabel={t("browsePluginsOrThemes")}
         style={styles.segments}
       >
         {SEGMENT_ORDER.map((value) => (
@@ -1089,13 +1097,19 @@ export function DirectorySurface({
             grow={layout.compact}
             label={
               directory
-                ? `${SEGMENT_INFO[value].label} ${segmentCount(value)}`
-                : SEGMENT_INFO[value].label
+                ? t("countLabel", {
+                    label: t(value),
+                    count: segmentCount(value),
+                  })
+                : t(value)
             }
             accessibilityLabel={
               directory
-                ? `${SEGMENT_INFO[value].label}, ${countNoun(segmentCount(value), value)}`
-                : SEGMENT_INFO[value].label
+                ? t("announcement", {
+                    label: t(value),
+                    detail: countNoun(segmentCount(value), value, t),
+                  })
+                : t(value)
             }
             selected={segment === value}
             theme={theme}
@@ -1107,8 +1121,10 @@ export function DirectorySurface({
 
       <View style={styles.searchRow}>
         <TextInput
-          accessibilityLabel={`Search Paseo ${SEGMENT_INFO[segment].label.toLowerCase()}`}
-          placeholder={`Search ${SEGMENT_INFO[segment].label.toLowerCase()}…`}
+          accessibilityLabel={t(
+            themesActive ? "searchPaseoThemes" : "searchPaseoPlugins"
+          )}
+          placeholder={t(themesActive ? "searchThemes" : "searchPlugins")}
           value={search}
           onChangeText={(value) => setSearch(value.slice(0, 200))}
           style={styles.searchInput}
@@ -1116,12 +1132,16 @@ export function DirectorySurface({
         />
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Filters${activeFilterCount > 0 ? `, ${activeFilterCount} active` : ""}`}
+          accessibilityLabel={
+            activeFilterCount > 0
+              ? t("filtersWithCount", { count: activeFilterCount })
+              : t("filters")
+          }
           aria-expanded={filtersOpen}
           style={styles.button}
           onPress={() => setFiltersOpen(true)}
         >
-          <Text style={styles.buttonText}>Filters</Text>
+          <Text style={styles.buttonText}>{t("filters")}</Text>
           {activeFilterCount > 0 ? (
             <View style={styles.countBadge}>
               <Text style={styles.countBadgeText}>{activeFilterCount}</Text>
@@ -1132,7 +1152,7 @@ export function DirectorySurface({
 
       {directory ? (
         <Text accessibilityLiveRegion="polite" style={styles.caption}>
-          {countNoun(sorted.length, segment)}
+          {countNoun(sorted.length, segment, t)}
         </Text>
       ) : null}
 
@@ -1141,43 +1161,49 @@ export function DirectorySurface({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            accessibilityLabel="Plugin categories"
+            accessibilityLabel={t("pluginCategories")}
             contentContainerStyle={styles.chipStrip}
           >
             {categoryChipElements}
           </ScrollView>
         ) : (
-          <View accessibilityLabel="Plugin categories" style={styles.chipWrap}>
+          <View
+            accessibilityLabel={t("pluginCategories")}
+            style={styles.chipWrap}
+          >
             {categoryChipElements}
           </View>
         )
       ) : null}
 
       {settingsPending ? (
-        <Text style={styles.feedbackText}>Loading Paseo Cafe settings…</Text>
+        <Text style={styles.feedbackText}>
+          {t("loadingPaseoCafeSettingsInProgress")}
+        </Text>
       ) : null}
       {settings.status === "error" || settings.status === "invalid" ? (
         <Text accessibilityRole="alert" style={styles.feedbackText}>
-          Paseo Cafe settings need attention, so the official registry is in
-          use: {settings.error}
+          {t("invalidSettingsNotice")} {settings.error}
         </Text>
       ) : null}
       {registryUrl !== DEFAULT_REGISTRY_URL ? (
         <Text style={styles.feedbackText}>
-          Using a custom registry: {registryUrl}
+          {t("usingACustomRegistry")} {registryUrl}
         </Text>
       ) : null}
       {updateStatusQuery.isFetching ? (
-        <Text style={styles.feedbackText}>Checking for plugin updates…</Text>
+        <Text style={styles.feedbackText}>
+          {t("checkingForPluginUpdatesInProgress")}
+        </Text>
       ) : null}
       {updateStatusQuery.isError ? (
         <Text accessibilityRole="alert" style={styles.feedbackText}>
-          Update status is unavailable: {updateStatusQuery.error.message}
+          {t("updateStatusIsUnavailable")} {updateStatusQuery.error.message}
         </Text>
       ) : null}
       {directory?.installationError ? (
         <Text accessibilityRole="alert" style={styles.feedbackText}>
-          Couldn't check installed plugins: {directory.installationError}
+          {t("inventoryCheckFailed")} {directory.installationError}
         </Text>
       ) : null}
       {invalidNotice ? (
@@ -1186,12 +1212,12 @@ export function DirectorySurface({
       {directoryQuery.isError && directory ? (
         <View accessibilityRole="alert" style={styles.banner}>
           <Text style={styles.bannerText}>
-            Couldn't refresh the plugin directory:{" "}
-            {directoryQuery.error.message}. Showing the last loaded list.
+            {t("directoryRefreshFailed")} {directoryQuery.error.message}.
+            Showing the last loaded list.
           </Text>
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Retry loading the plugin directory"
+            accessibilityLabel={t("retryLoadingThePluginDirectory")}
             disabled={directoryQuery.isFetching}
             style={[
               styles.button,
@@ -1199,7 +1225,7 @@ export function DirectorySurface({
             ]}
             onPress={() => void directoryQuery.refetch()}
           >
-            <Text style={styles.buttonText}>Retry</Text>
+            <Text style={styles.buttonText}>{t("retry")}</Text>
           </Pressable>
         </View>
       ) : null}
@@ -1207,7 +1233,7 @@ export function DirectorySurface({
       {featuredEntries.length > 0 ? (
         <View style={styles.featured}>
           <Text role="heading" aria-level={2} style={styles.sectionTitle}>
-            Featured
+            {t("featured")}
           </Text>
           {featuredEntries.map((entry) =>
             renderRow(entry, undefined, `featured-${entry.id}`)
@@ -1217,15 +1243,14 @@ export function DirectorySurface({
             aria-level={2}
             style={[styles.sectionTitle, { marginTop: space.sm }]}
           >
-            All plugins
+            {t("allPlugins")}
           </Text>
         </View>
       ) : null}
     </View>
   )
 
-  const otherLabel = SEGMENT_INFO[otherSegment].label
-  const segmentLabel = SEGMENT_INFO[segment].label
+  const segmentLabel = t(segment)
   const segmentEntryCount = themesActive
     ? themeEntries.length
     : pluginEntries.length
@@ -1235,7 +1260,7 @@ export function DirectorySurface({
     emptyState = (
       <View style={styles.stateStack}>
         <Text accessibilityLiveRegion="polite" style={styles.feedbackText}>
-          Loading {segmentLabel.toLowerCase()}…
+          {t(themesActive ? "loadingThemes" : "loadingPlugins")}
         </Text>
         {themesActive ? (
           <ThemeGridSkeleton
@@ -1258,9 +1283,12 @@ export function DirectorySurface({
         theme={theme}
         tone="error"
         compact={largeTouchTarget}
-        title="Couldn't load the plugin directory"
-        body={`${directoryQuery.error.message}\nRegistry: ${registryUrl}`}
-        actionLabel="Retry"
+        title={t("directoryLoadFailed")}
+        body={t("directoryLoadErrorDetails", {
+          error: directoryQuery.error.message,
+          url: registryUrl,
+        })}
+        actionLabel={t("retry")}
         onAction={() => void directoryQuery.refetch()}
       />
     )
@@ -1269,8 +1297,8 @@ export function DirectorySurface({
       <StateMessage
         theme={theme}
         compact={largeTouchTarget}
-        title="No plugins listed"
-        body="This registry doesn't list any plugins."
+        title={t("noPluginsListed")}
+        body={t("emptyRegistry")}
       />
     )
   } else if (directory && otherCount > 0 && segmentEntryCount > 0) {
@@ -1278,9 +1306,12 @@ export function DirectorySurface({
       <StateMessage
         theme={theme}
         compact={largeTouchTarget}
-        title={`No ${segmentLabel.toLowerCase()} match`}
-        body={`Nothing in ${segmentLabel} matches the current search and filters.`}
-        actionLabel={`${otherCount} ${otherCount === 1 ? "result" : "results"} in ${otherLabel}`}
+        title={t(themesActive ? "noMatchingThemes" : "noMatchingPlugins")}
+        body={t("noMatchingItemsHelp", { segment: segmentLabel })}
+        actionLabel={t("matchingOtherSegment", {
+          count: otherCount,
+          segment: t(otherSegment),
+        })}
         onAction={() => setSegment(otherSegment)}
       />
     )
@@ -1289,8 +1320,8 @@ export function DirectorySurface({
       <StateMessage
         theme={theme}
         compact={largeTouchTarget}
-        title={`No ${segmentLabel.toLowerCase()} listed`}
-        body={`This registry doesn't list any ${segmentLabel.toLowerCase()}.`}
+        title={t(themesActive ? "noThemesListed" : "noPluginsListed")}
+        body={t(themesActive ? "emptyThemesRegistry" : "emptyRegistry")}
       />
     )
   } else if (
@@ -1303,8 +1334,10 @@ export function DirectorySurface({
       <StateMessage
         theme={theme}
         compact={largeTouchTarget}
-        title="All up to date"
-        body={`All installed ${segmentLabel.toLowerCase()} are up to date.`}
+        title={t("allUpToDate")}
+        body={t(
+          themesActive ? "installedThemesCurrent" : "installedPluginsCurrent"
+        )}
       />
     )
   } else if (directory) {
@@ -1312,21 +1345,29 @@ export function DirectorySurface({
       <StateMessage
         theme={theme}
         compact={largeTouchTarget}
-        title="No results"
-        body={`No ${segmentLabel.toLowerCase()} match the current search and filters.`}
-        actionLabel={isNarrowed ? "Clear filters" : undefined}
+        title={t("noResults")}
+        body={t(
+          themesActive ? "noThemesMatchFilters" : "noPluginsMatchFilters"
+        )}
+        actionLabel={isNarrowed ? t("clearFilters") : undefined}
         onAction={isNarrowed ? clearFilters : undefined}
       />
     )
   }
 
   const filtersSheet = (
-    <Modal title="Filters" open={filtersOpen} onOpenChange={setFiltersOpen}>
+    <Modal
+      title={t("filters")}
+      open={filtersOpen}
+      onOpenChange={setFiltersOpen}
+    >
       <Modal.Content>
         <View style={styles.sheet}>
           <OptionGroup
-            label="Show"
-            accessibilityLabel={`${segmentLabel} installation status`}
+            label={t("show")}
+            accessibilityLabel={t("segmentInstallationStatus", {
+              segment: segmentLabel,
+            })}
             options={statusOptions}
             selected={effectiveStatusFilter}
             theme={theme}
@@ -1334,8 +1375,10 @@ export function DirectorySurface({
             onSelect={setStatusFilter}
           />
           <OptionGroup
-            label="Sort by"
-            accessibilityLabel={`${segmentLabel} sort order`}
+            label={t("sortBy")}
+            accessibilityLabel={t("segmentSortOrder", {
+              segment: segmentLabel,
+            })}
             options={sortOptions}
             selected={sortMode}
             theme={theme}
@@ -1345,14 +1388,14 @@ export function DirectorySurface({
           {activeFilterCount > 0 ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Reset status and sort"
+              accessibilityLabel={t("resetStatusAndSort")}
               style={[styles.button, { alignSelf: "flex-start" }]}
               onPress={() => {
                 setStatusFilter(DEFAULT_DIRECTORY_BROWSE_SETTINGS.status)
                 setSortMode(DEFAULT_DIRECTORY_BROWSE_SETTINGS.sort)
               }}
             >
-              <Text style={styles.buttonText}>Reset</Text>
+              <Text style={styles.buttonText}>{t("reset")}</Text>
             </Pressable>
           ) : null}
         </View>

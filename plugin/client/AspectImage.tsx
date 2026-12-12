@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react"
 import { Image, Text, View } from "react-native"
+import { useCafeTranslation } from "./messages"
 import { radius } from "./visual"
 
 interface AspectImageProps {
@@ -28,6 +29,7 @@ export function AspectImage({
   borderRadius = radius.md,
   fallbackTextColor,
 }: AspectImageProps) {
+  const { t } = useCafeTranslation()
   const [aspectRatio, setAspectRatio] = useState(16 / 9)
   const [failed, setFailed] = useState(false)
 
@@ -70,7 +72,7 @@ export function AspectImage({
         ]}
       >
         <Text style={{ color: fallbackTextColor, fontSize: 12 }}>
-          Image unavailable
+          {t("imageUnavailable")}
         </Text>
       </View>
     )

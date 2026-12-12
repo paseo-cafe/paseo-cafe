@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { getInstallationStateLabel } from "../client/install-state"
 import type { Artifact, DirectoryEntry, InstalledPlugin } from "./directory"
 import {
   countAvailableUpdates,
@@ -9,7 +10,6 @@ import {
   directorySettings,
   findInstallations,
   formatArtifactRevision,
-  getInstallationStateLabel,
   getInstallCommand,
   getReportPluginIssueUrl,
   getSiteUrl,
