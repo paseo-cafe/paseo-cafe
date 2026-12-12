@@ -16,12 +16,11 @@ import {
   isTrustedRegistryUrl,
   registryBase,
 } from "../shared/directory"
+import { useCafeTranslation } from "./messages"
 import { summarizeAutomaticUpdates } from "./update-status"
 
-const REGISTRY_INFO =
-  "Paseo Cafe browses the official Paseo plugin directory. To browse another registry, it must serve the Paseo registry protocol v1 documents (index.json and plugins/<owner>/<slug>.json) over HTTPS, or HTTP on localhost. The registry decides what the paseo CLI installs, so only use one you trust. Installing from a custom registry also needs an HTTPS URL without a path."
-
 export function DirectorySettings() {
+  const { t } = useCafeTranslation()
   const settings = useSettings(directorySettings)
   const runAutomaticUpdates = useRpc(directoryRunAutomaticUpdatesRpc)
   const toast = useToast()
@@ -33,17 +32,17 @@ export function DirectorySettings() {
 
   if (settings.status === "error" || settings.status === "invalid") {
     return (
-      <SettingsSection title="Paseo Cafe">
-        <SettingsRow label="Registry URL" error={settings.error} />
+      <SettingsSection title={t("title")}>
+        <SettingsRow label={t("registryUrl")} error={settings.error} />
         <SettingsAction
-          label="Try again"
-          actionLabel="Reload"
+          label={t("tryAgain")}
+          actionLabel={t("reload")}
           onPress={settings.reload}
         />
         {settings.status === "invalid" ? (
           <SettingsAction
-            label="Restore default settings"
-            actionLabel="Reset"
+            label={t("restoreDefaults")}
+            actionLabel={t("reset")}
             onPress={settings.reset}
           />
         ) : null}
@@ -68,9 +67,9 @@ export function DirectorySettings() {
     if (ok) {
       setDraft(null)
       inputRef.current?.replaceText(registryUrl)
-      toast.show("Paseo Cafe settings saved.", { variant: "success" })
+      toast.show(t("settingsSaved"), { variant: "success" })
     } else {
-      toast.error("Failed to save Paseo Cafe settings.")
+      toast.error(t("settingsSaveFailed"))
     }
   }
 
@@ -84,12 +83,12 @@ export function DirectorySettings() {
     setCheckingUpdates(true)
     try {
       const { outcomes } = await runAutomaticUpdates({})
-      const summary = summarizeAutomaticUpdates(outcomes)
+      const summary = summarizeAutomaticUpdates(outcomes, t)
       if (summary.failed) toast.error(summary.message)
       else toast.show(summary.message, { variant: "success" })
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : "Automatic update run failed."
+        error instanceof Error ? error.message : t("automaticUpdateRunFailed")
       )
     } finally {
       setCheckingUpdates(false)
@@ -97,16 +96,14 @@ export function DirectorySettings() {
   }
 
   return (
-    <SettingsSection title="Paseo Cafe" info={REGISTRY_INFO}>
+    <SettingsSection title={t("title")} info={t("registryHelp")}>
       <SettingsCard>
         <SettingsInput
           ref={inputRef}
-          label="Registry URL"
-          hint={`HTTPS, or HTTP on localhost. Official registry: ${DEFAULT_REGISTRY_URL}`}
+          label={t("registryUrl")}
+          hint={t("registryAddressHint", { url: DEFAULT_REGISTRY_URL })}
           error={
-            draft !== null && !urlValid
-              ? "Use an HTTPS URL, or HTTP on localhost."
-              : saveError
+            draft !== null && !urlValid ? t("invalidRegistryUrl") : saveError
           }
           initialValue={values.registryUrl}
           placeholder={DEFAULT_REGISTRY_URL}
@@ -114,21 +111,21 @@ export function DirectorySettings() {
           disabled={saving}
         />
         <SettingsAction
-          label="Apply"
-          actionLabel={saving ? "Saving…" : "Save"}
+          label={t("apply")}
+          actionLabel={saving ? t("saving") : t("save")}
           disabled={saving || !dirty || !urlValid}
           onPress={() => void apply(currentUrl)}
         />
         <SettingsAction
-          label="Default"
-          actionLabel="Reset to official registry"
+          label={t("default")}
+          actionLabel={t("resetToOfficialRegistry")}
           disabled={saving || usingOfficialRegistry}
           onPress={reset}
         />
         <SettingsAction
-          label="Run automatic updates now"
-          hint="Installed plugins update on their own every 6 hours unless automatic updates are off for them. Run the check now instead of waiting."
-          actionLabel={checkingUpdates ? "Running…" : "Run now"}
+          label={t("runAutomaticUpdatesNow")}
+          hint={t("automaticUpdateHelp")}
+          actionLabel={checkingUpdates ? t("runningInProgress") : t("runNow")}
           disabled={checkingUpdates}
           onPress={() => void runUpdatesNow()}
         />

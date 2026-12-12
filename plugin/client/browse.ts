@@ -6,6 +6,7 @@ import type {
   PluginUpdate,
 } from "../shared/directory"
 import { findInstallations } from "../shared/directory"
+import { type CafeTranslate, englishText } from "./messages"
 import { hasAvailableUpdate } from "./update-status"
 
 /**
@@ -190,9 +191,9 @@ export function splitThemes<T extends { categories: readonly string[] }>(
   return { themes, plugins }
 }
 
-export function invalidListingsNotice(count: number): string | null {
-  if (count <= 0) return null
-  return count === 1
-    ? "1 listing failed validation and is hidden."
-    : `${count} listings failed validation and are hidden.`
+export function invalidListingsNotice(
+  count: number,
+  t: CafeTranslate = englishText
+): string | null {
+  return count > 0 ? t("invalidListings", { count }) : null
 }

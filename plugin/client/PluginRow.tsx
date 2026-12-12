@@ -12,6 +12,7 @@ import type {
 } from "../shared/directory"
 import { countAvailableUpdates } from "../shared/directory"
 import { InstallCount } from "./InstallCount"
+import { type CafeTranslate, englishText, useCafeTranslation } from "./messages"
 import { PluginIcon } from "./PluginIcon"
 import { StatusPill } from "./StatusPill"
 import { MIN_TOUCH, mutedTextColor, radius, space } from "./visual"
@@ -49,7 +50,8 @@ export interface PluginRowStatus {
  */
 export function getPluginRowStatus(
   installations: readonly InstalledPlugin[],
-  updates: ReadonlyMap<string, PluginUpdate>
+  updates: ReadonlyMap<string, PluginUpdate>,
+  t: CafeTranslate = englishText
 ): PluginRowStatus | undefined {
   if (installations.length === 0) return undefined
   const available = countAvailableUpdates(
@@ -58,43 +60,54 @@ export function getPluginRowStatus(
   if (available > 0) {
     return {
       text:
-        available === 1 ? "Update available" : `${available} updates available`,
+        available === 1
+          ? t("updateAvailable")
+          : t("countUpdatesAvailable", { count: available }),
       tone: "update",
     }
   }
   return {
     text:
       installations.length === 1
-        ? "Installed"
-        : `${installations.length} installations`,
+        ? t("installed")
+        : t("countInstallations", { count: installations.length }),
     tone: "installed",
   }
 }
 
 /** The registry's install count for one entry; undefined when the registry reports none. */
 export function getPluginRowInstalls(
-  entry: Pick<DirectoryEntry, "installs">
+  entry: Pick<DirectoryEntry, "installs">,
+  t: CafeTranslate = englishText
 ): { text: string; accessibilityLabel: string } | undefined {
   const { installs } = entry
   if (installs === undefined) return undefined
-  const noun = installs === 1 ? "install" : "installs"
   return {
-    text: `${formatCatalogCompactCount(installs)} ${noun}`,
-    accessibilityLabel: `${installs} ${noun}`,
+    text: t("installCount", {
+      count: installs,
+      formatted: formatCatalogCompactCount(installs),
+    }),
+    accessibilityLabel: t("installCount", {
+      count: installs,
+      formatted: installs,
+    }),
   }
 }
 
 /** "Updated Sep 11, 2026" or "Added Sep 11, 2026" for the sort in effect; undefined when there is no usable date. */
 export function getPluginRowDateBadge(
   entry: Pick<DirectoryEntry, "updatedAt" | "publishedAt">,
-  dateBadge: PluginRowDateBadge | undefined
+  dateBadge: PluginRowDateBadge | undefined,
+  t: CafeTranslate = englishText,
+  locale?: string
 ): string | undefined {
   if (dateBadge === undefined) return undefined
-  const label = dateBadge === "updated" ? "Updated" : "Added"
+  const label = dateBadge === "updated" ? t("updated") : t("added")
   const formatted = formatCatalogDateForReader(
-    dateBadge === "updated" ? entry.updatedAt : entry.publishedAt
+    dateBadge === "updated" ? entry.updatedAt : entry.publishedAt,
+    locale
   )
-  return formatted && `${label} ${formatted}`
+  return formatted && t("dateLabel", { label, date: formatted })
 }
 
 /** The GitHub handle of the author, falling back to their display name. */
@@ -118,12 +131,14 @@ export function getCategoryNames(
  */
 export function getPluginRowMeta(
   entry: Pick<DirectoryEntry, "author" | "updatedAt" | "publishedAt">,
-  dateBadge: PluginRowDateBadge | undefined
+  dateBadge: PluginRowDateBadge | undefined,
+  t: CafeTranslate = englishText,
+  locale?: string
 ): string | undefined {
   const author = getAuthorLabel(entry.author)
   const parts = [
-    author ? `by ${author}` : undefined,
-    getPluginRowDateBadge(entry, dateBadge),
+    author ? t("byAuthor", { author }) : undefined,
+    getPluginRowDateBadge(entry, dateBadge, t, locale),
   ].filter((part): part is string => Boolean(part))
   return parts.length > 0 ? parts.join(" · ") : undefined
 }
@@ -144,6 +159,7 @@ export function PluginRow({
   dateBadge,
   onPress,
 }: PluginRowProps) {
+  const { t, locale } = useCafeTranslation()
   const styles = useMemo(
     () => ({
       row: (pressed: boolean) => ({
@@ -191,15 +207,19 @@ export function PluginRow({
     [theme, compact]
   )
 
-  const status = getPluginRowStatus(installations, updates)
-  const installs = getPluginRowInstalls(entry)
-  const meta = getPluginRowMeta(entry, dateBadge)
+  const status = getPluginRowStatus(installations, updates, t)
+  const installs = getPluginRowInstalls(entry, t)
+  const meta = getPluginRowMeta(entry, dateBadge, t, locale)
   const description = entry.description.trim()
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`View details for ${entry.name}${status ? `, ${status.text}` : ""}${installs ? `, ${installs.accessibilityLabel}` : ""}`}
+      accessibilityLabel={t("viewPluginDetails", {
+        name: entry.name,
+        status: status ? `, ${status.text}` : "",
+        installs: installs ? `, ${installs.accessibilityLabel}` : "",
+      })}
       style={({ pressed }) => styles.row(pressed)}
       onPress={onPress}
     >
@@ -212,7 +232,7 @@ export function PluginRow({
           numberOfLines={1}
           style={description ? styles.description : styles.descriptionEmpty}
         >
-          {description || "No description provided."}
+          {description || t("noDescriptionProvided")}
         </Text>
         {meta || installs ? (
           <View style={styles.metaRow}>

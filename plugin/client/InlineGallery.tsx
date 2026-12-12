@@ -10,6 +10,7 @@ import type {
 import { Platform, Pressable, Text, View } from "react-native"
 import { AspectImage } from "./AspectImage"
 import { isVideoMediaUrl } from "./media"
+import { useCafeTranslation } from "./messages"
 import { MIN_TOUCH, mutedTextColor, radius, space } from "./visual"
 
 interface InlineGalleryProps {
@@ -37,6 +38,7 @@ export function InlineGallery({
   compact,
   onOpenGallery,
 }: InlineGalleryProps) {
+  const { t } = useCafeTranslation()
   const scrollRef = useRef<NativeScrollView>(null)
   // The page in view, mirrored in a ref so a width change can restore it.
   const indexRef = useRef(0)
@@ -147,7 +149,7 @@ export function InlineGallery({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={
-          delta < 0 ? "Previous screenshot" : "Next screenshot"
+          delta < 0 ? t("previousScreenshot") : t("nextScreenshot")
         }
         accessibilityState={{ disabled }}
         disabled={disabled}
@@ -171,13 +173,13 @@ export function InlineGallery({
         </Text>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Open gallery for ${entryName}`}
+          accessibilityLabel={t("openPluginGallery", { name: entryName })}
           style={styles.link}
           onPress={onOpenGallery}
         >
-          <Text
-            style={styles.linkText}
-          >{`Open gallery (${media.length})`}</Text>
+          <Text style={styles.linkText}>
+            {t("openGalleryWithCount", { total: media.length })}
+          </Text>
         </Pressable>
       </View>
       <View
@@ -205,16 +207,24 @@ export function InlineGallery({
                     isVideoMediaUrl(url) ? (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Open gallery, ${entryName} video ${position} of ${media.length}`}
+                        accessibilityLabel={t("openGalleryVideo", {
+                          name: entryName,
+                          position,
+                          total: media.length,
+                        })}
                         style={styles.videoTile}
                         onPress={onOpenGallery}
                       >
-                        <Text style={styles.videoText}>Video</Text>
+                        <Text style={styles.videoText}>{t("video")}</Text>
                       </Pressable>
                     ) : (
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Open gallery, ${entryName} screenshot ${position} of ${media.length}`}
+                        accessibilityLabel={t("openGalleryScreenshot", {
+                          name: entryName,
+                          position,
+                          total: media.length,
+                        })}
                         style={styles.pagePress}
                         onPress={onOpenGallery}
                       >

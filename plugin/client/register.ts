@@ -5,9 +5,8 @@ import type {
 import { createElement } from "react"
 import { DEFAULT_LOCALE } from "../shared/directory"
 import { DirectorySurface } from "./DirectorySurface"
+import { cafeLabel } from "./messages"
 import { DIRECTORY_SCREEN_ID, DirectorySidebarItem } from "./SidebarItem"
-
-const TITLE = "Paseo Cafe"
 
 /**
  * The directory is a screen plus a sidebar header item, which can carry the
@@ -17,7 +16,7 @@ const TITLE = "Paseo Cafe"
 export function registerDirectory(client: PluginClientContext): void {
   client.addScreen({
     id: DIRECTORY_SCREEN_ID,
-    title: TITLE,
+    title: cafeLabel("title"),
     // The app language, read on every render. `i18n` is absent on hosts
     // before Paseo 0.13, which show the English listing.
     Component: (props: PluginSurfaceProps) =>
@@ -28,12 +27,12 @@ export function registerDirectory(client: PluginClientContext): void {
   })
   client.addSidebarHeaderItem({
     id: DIRECTORY_SCREEN_ID,
-    title: TITLE,
+    title: cafeLabel("title"),
     Component: DirectorySidebarItem,
   })
   client.addCommandCenterItem({
     id: "open-directory",
-    title: "Browse Paseo Cafe",
+    title: cafeLabel("browseCafe"),
     icon: "Coffee",
     context: "global",
     onSelect(context) {

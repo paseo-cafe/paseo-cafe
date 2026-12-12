@@ -5,6 +5,7 @@ import { Platform, Pressable, Text, View } from "react-native"
 import type { DirectoryEntry } from "../shared/directory"
 import { AspectImage } from "./AspectImage"
 import { isVideoMediaUrl } from "./media"
+import { useCafeTranslation } from "./messages"
 import { MIN_TOUCH, mutedTextColor, radius, space } from "./visual"
 import { openExternal } from "./web"
 
@@ -22,6 +23,7 @@ export function PluginGalleryPage({
   compact,
   onBack,
 }: PluginGalleryPageProps) {
+  const { t } = useCafeTranslation()
   const styles = useMemo(() => {
     // Compact layouts and native hosts are touch layouts: controls reach the minimum target.
     const touch =
@@ -90,7 +92,7 @@ export function PluginGalleryPage({
       <ScrollView contentContainerStyle={styles.content}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={`Back to ${entry.name}`}
+          accessibilityLabel={t("backToName", { name: entry.name })}
           style={styles.backRow}
           onPress={onBack}
         >
@@ -98,7 +100,7 @@ export function PluginGalleryPage({
           <Text style={styles.backText}>{entry.name}</Text>
         </Pressable>
         <Text role="heading" aria-level={1} style={styles.title}>
-          Gallery
+          {t("gallery")}
         </Text>
         <View style={styles.items}>
           {entry.media.map((url, index) =>
@@ -106,7 +108,7 @@ export function PluginGalleryPage({
               <Pressable
                 key={url}
                 accessibilityRole="link"
-                accessibilityLabel={`Open video for ${entry.name}`}
+                accessibilityLabel={t("openVideoForName", { name: entry.name })}
                 style={styles.videoRow}
                 onPress={() => openExternal(url)}
               >
@@ -115,7 +117,7 @@ export function PluginGalleryPage({
                   size={16}
                   color={theme.colors.foreground}
                 />
-                <Text style={styles.videoText}>Open video</Text>
+                <Text style={styles.videoText}>{t("openVideo")}</Text>
               </Pressable>
             ) : (
               <View key={url} style={styles.fullSize}>
@@ -132,11 +134,14 @@ export function PluginGalleryPage({
                 />
                 <Pressable
                   accessibilityRole="link"
-                  accessibilityLabel={`Open screenshot ${index + 1} of ${entry.name} at full size`}
+                  accessibilityLabel={t("openFullSizeScreenshot", {
+                    position: index + 1,
+                    name: entry.name,
+                  })}
                   style={styles.fullSizeLink}
                   onPress={() => openExternal(url)}
                 >
-                  <Text style={styles.fullSizeText}>Open full size</Text>
+                  <Text style={styles.fullSizeText}>{t("openFullSize")}</Text>
                 </Pressable>
               </View>
             )

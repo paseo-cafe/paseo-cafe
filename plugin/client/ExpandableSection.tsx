@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { useMemo, useState } from "react"
 import { Pressable, Text, View } from "react-native"
 import { expandableAccessibilityLabel } from "./accessibility"
+import { useCafeTranslation } from "./messages"
 import { MIN_TOUCH, mutedTextColor, radius, space } from "./visual"
 
 interface ExpandableSectionProps {
@@ -22,6 +23,7 @@ export function ExpandableSection({
   children,
   initiallyExpanded = false,
 }: ExpandableSectionProps) {
+  const { t } = useCafeTranslation()
   const [expanded, setExpanded] = useState(initiallyExpanded)
   const styles = useMemo(
     () => ({
@@ -73,7 +75,8 @@ export function ExpandableSection({
         accessibilityLabel={expandableAccessibilityLabel(
           expanded,
           title,
-          subtitle
+          subtitle,
+          t
         )}
         accessibilityState={{ expanded }}
         aria-expanded={expanded}

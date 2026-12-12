@@ -1,5 +1,4 @@
 import {
-  defineAttachmentSource,
   defineRpc,
   defineSettings,
   PluginAttachmentSearchPayloadSchema,
@@ -370,15 +369,6 @@ export const directorySearchRpc = defineRpc({
   output: PluginAttachmentSearchPayloadSchema,
 })
 
-export const directoryAttachments = defineAttachmentSource({
-  id: "paseo-plugins",
-  title: "Paseo plugin",
-  icon: "Blocks",
-  pickerTitle: "Attach Paseo plugin",
-  searchPlaceholder: "Search plugins by name, author, or category",
-  search: directorySearchRpc,
-})
-
 /**
  * The argument for `paseo plugin add`, or undefined when this registry cannot
  * be installed from: the daemon resolves bare ids against its own default
@@ -492,22 +482,6 @@ export function formatArtifactRevision(artifact: Artifact): string {
   return artifact.kind === "npm"
     ? artifact.version
     : artifact.commit.slice(0, 12)
-}
-
-export function getInstallationStateLabel(
-  installation: InstalledPlugin,
-  update: PluginUpdate | undefined
-): string {
-  if (installation.kind === "directory") return "Installed locally"
-  if (update?.outcome === "update") {
-    return update.target
-      ? `Update available: ${update.target}`
-      : "Update available"
-  }
-  if (update?.outcome === "current") return "Up to date"
-  if (update?.outcome === "installed-newer") return "Newer than the registry"
-  if (update?.outcome === "error") return "Update check failed"
-  return "Update status unavailable"
 }
 
 export function countAvailableUpdates(

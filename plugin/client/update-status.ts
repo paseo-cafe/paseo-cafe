@@ -1,4 +1,5 @@
 import type { InstalledPlugin, PluginUpdate } from "../shared/directory"
+import { type CafeTranslate, englishText } from "./messages"
 
 /**
  * The surface and the sidebar badge read the same query, so a check made by
@@ -26,27 +27,27 @@ export interface AutomaticUpdateSummary {
 
 /** The toast text for a "Run now" pass over every installed plugin. */
 export function summarizeAutomaticUpdates(
-  outcomes: readonly { status: string; message?: string }[]
+  outcomes: readonly { status: string; message?: string }[],
+  t: CafeTranslate = englishText
 ): AutomaticUpdateSummary {
   const updated = outcomes.filter((o) => o.status === "updated").length
   const failures = outcomes.filter((o) => o.status === "failed")
   const skipped = outcomes.filter((o) => o.status === "skipped").length
-  const plural = updated === 1 ? "" : "s"
-  const skippedNote =
-    skipped > 0 ? ` ${skipped} skipped (automatic updates off).` : ""
-  if (failures.length > 0) {
-    const first = failures[0]?.message
-    return {
-      failed: true,
-      message: `Updated ${updated} plugin${plural}; ${failures.length} failed.${skippedNote}${first ? ` ${first}` : ""}`,
-    }
-  }
+  const message = failures.length
+    ? t("automaticUpdatesFailed", { count: updated, failed: failures.length })
+    : updated > 0
+      ? t("automaticUpdatesApplied", { count: updated })
+      : t("noAutomaticUpdates")
   return {
-    failed: false,
-    message: `${
-      updated > 0
-        ? `Updated ${updated} plugin${plural}.`
-        : "No automatic updates available."
-    }${skippedNote}`,
+    failed: failures.length > 0,
+    message: [
+      message,
+      skipped > 0
+        ? t("automaticUpdatesSkipped", { count: skipped })
+        : undefined,
+      failures[0]?.message,
+    ]
+      .filter(Boolean)
+      .join(" "),
   }
 }
